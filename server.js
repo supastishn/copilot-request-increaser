@@ -28,11 +28,21 @@ app.post('/user-input', async (req, res) => {
         const notifContent = bodyContent
             ? `Input requested: ${String(bodyContent).slice(0, 200)}`
             : 'Input requested';
-        const notif = spawn('termux-notification', ['--title', 'Input requested', '--content', notifContent], {
+        // Try to include a direct-reply input in the notification if termux-notification supports it.
+        // Many versions of termux-notification support '--input' / '--input-label' to enable inline reply.
+        // If that fails, fall back to a plain notification so behavior remains unchanged.
+        const replyArgs = ['--title', 'Input requested', '--content', notifContent, '--input', '--input-label', 'Reply'];
+        const notif = spawn('termux-notification', replyArgs, {
             stdio: ['ignore', 'ignore', 'inherit']
         });
         notif.on('error', (err) => {
-            console.warn('termux-notification not available or failed:', err && err.message ? err.message : err);
+            // Fallback to basic notification if inline-reply isn't supported.
+            const fallback = spawn('termux-notification', ['--title', 'Input requested', '--content', notifContent], {
+                stdio: ['ignore', 'ignore', 'inherit']
+            });
+            fallback.on('error', (err2) => {
+                console.warn('termux-notification not available or failed:', err2 && err2.message ? err2.message : err2);
+            });
         });
     } catch (e) {
         console.warn('Failed to send Termux notification:', e && e.message ? e.message : e);
