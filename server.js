@@ -5,12 +5,12 @@ const http = require('http');
 const app = express();
 const port = 4000;
 
-// Accept JSON bodies
-app.use(express.json());
+ // Accept text bodies (treat request body as raw text/plain)
+app.use(express.text({ type: '*/*' }));
 
 /**
  * POST /user-input
- * Body expected: any JSON content (used as "reason" / context). If body is empty, behavior falls back to no automatic completion.
+ * Body expected: plain text (used as "reason" / context). If body is empty, behavior falls back to no automatic completion.
  *
  * Behavior:
  * - Notify Termux (if available) with the reason/context.
@@ -21,7 +21,7 @@ app.use(express.json());
  * - Otherwise respond with 'no response provided'.
  */
 app.post('/user-input', async (req, res) => {
-    const bodyContent = req.body && Object.keys(req.body).length ? JSON.stringify(req.body) : '';
+    const bodyContent = typeof req.body === 'string' && req.body.trim().length ? req.body.trim() : '';
 
     // Notify Termux (if available) that input is requested so the user sees a notification.
     try {
@@ -162,6 +162,6 @@ function askLocalAssistantForInput(context) {
 }
 
 app.listen(port, () => {
-    console.log(`Server is running. Send a POST JSON to:`);
-    console.log(`curl -X POST -H "Content-Type: application/json" -d '{"reason":"Why input is needed"}' http://localhost:${port}/user-input`);
+    console.log(`Server is running. Send a POST text/plain to:`);
+    console.log(`curl -X POST -H "Content-Type: text/plain" -d 'Confirm deployment target and version; awaiting user input' http://localhost:${port}/user-input`);
 });
