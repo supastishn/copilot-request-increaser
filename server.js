@@ -5,6 +5,20 @@ const app = express();
 const port = 4000;
 
 app.get('/user-input', (req, res) => {
+    // Notify Termux (if available) that input is requested so the user sees a notification.
+    try {
+        const notif = spawn('termux-notification', ['--title', 'Input requested', '--content', 'Please switch to the Termux session and enter your input (60s)'], {
+            // We don't need notification IO; inherit stderr so failures are visible in server logs.
+            stdio: ['ignore', 'ignore', 'inherit']
+        });
+        notif.on('error', (err) => {
+            // If termux-notification isn't available (not running on Termux), just warn and continue.
+            console.warn('termux-notification not available or failed:', err && err.message ? err.message : err);
+        });
+    } catch (e) {
+        console.warn('Failed to send Termux notification:', e && e.message ? e.message : e);
+    }
+
     // This command will prompt for user input in the terminal where the server is running.
     // It will wait for up to 60 seconds.
     const command = 'read -t 60 -p "Please enter your input and press Enter: " && echo "$REPLY"';
