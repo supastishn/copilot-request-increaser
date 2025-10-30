@@ -7,7 +7,7 @@ const port = 4000;
 app.get('/user-input', (req, res) => {
     // Notify Termux (if available) that input is requested so the user sees a notification.
     try {
-        const notif = spawn('termux-notification', ['--title', 'Input requested', '--content', 'Please switch to the Termux session and enter your input (60s)'], {
+        const notif = spawn('termux-notification', ['--title', 'Input requested', '--content', 'Please switch to the Termux session and enter your input (900s)'], {
             // We don't need notification IO; inherit stderr so failures are visible in server logs.
             stdio: ['ignore', 'ignore', 'inherit']
         });
@@ -20,8 +20,8 @@ app.get('/user-input', (req, res) => {
     }
 
     // This command will prompt for user input in the terminal where the server is running.
-    // It will wait for up to 60 seconds.
-    const command = 'read -t 60 -p "Please enter your input and press Enter: " && echo "$REPLY"';
+    // It will wait for up to 900 seconds.
+    const command = 'read -t 900 -p "Please enter your input and press Enter: " && echo "$REPLY"';
     
     // We spawn a bash shell to execute the 'read' command.
     const child = spawn('bash', ['-c', command], {
