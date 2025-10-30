@@ -30,17 +30,60 @@ app.post('/user-input', async (req, res) => {
             : 'Input requested';
         // Try to include a direct-reply input in the notification if termux-notification supports it.
         // Many versions of termux-notification support '--input' / '--input-label' to enable inline reply.
-        // If that fails, fall back to a plain notification so behavior remains unchanged.
+        // If that fails (non-zero exit) or spawn fails, fall back to a plain notification so behavior remains unchanged.
         const replyArgs = ['--title', 'Input requested', '--content', notifContent, '--input', '--input-label', 'Reply'];
+
+        // Capture stderr so we can detect "unrecognized option" errors instead of inheriting them directly.
         const notif = spawn('termux-notification', replyArgs, {
-            stdio: ['ignore', 'ignore', 'inherit']
+            stdio: ['ignore', 'pipe', 'pipe']
         });
-        notif.on('error', (err) => {
-            // Fallback to basic notification if inline-reply isn't supported.
+
+        let notifErr = '';
+        if (notif.stderr) {
+            notif.stderr.on('data', (d) => { notifErr += d.toString(); });
+        }
+
+        notif.on('close', (code) => {
+            if (code === 0) {
+                // Inline-reply notification succeeded.
+                return;
+            }
+            // Inline-reply failed (unsupported option or other error). Try plain notification.
             const fallback = spawn('termux-notification', ['--title', 'Input requested', '--content', notifContent], {
-                stdio: ['ignore', 'ignore', 'inherit']
+                stdio: ['ignore', 'pipe', 'pipe']
+            });
+            let fallbackErr = '';
+            if (fallback.stderr) {
+                fallback.stderr.on('data', (d) => { fallbackErr += d.toString(); });
+            }
+            fallback.on('close', (fcode) => {
+                if (fcode !== 0) {
+                    // Both attempts failed; surface a concise warning including available stderr text.
+                    const combined = (fallbackErr || notifErr || '').trim();
+                    console.warn('termux-notification not available or failed:', combined || 'unknown error');
+                }
             });
             fallback.on('error', (err2) => {
+                console.warn('termux-notification not available or failed:', err2 && err2.message ? err2.message : err2);
+            });
+        });
+
+        notif.on('error', (err) => {
+            // Spawn-level error for inline-reply attempt; try fallback as well.
+            const fallback2 = spawn('termux-notification', ['--title', 'Input requested', '--content', notifContent], {
+                stdio: ['ignore', 'pipe', 'pipe']
+            });
+            let fallbackErr2 = '';
+            if (fallback2.stderr) {
+                fallback2.stderr.on('data', (d) => { fallbackErr2 += d.toString(); });
+            }
+            fallback2.on('close', (fcode) => {
+                if (fcode !== 0) {
+                    const combined = (fallbackErr2 || (err && err.message) || '').trim();
+                    console.warn('termux-notification not available or failed:', combined || 'unknown error');
+                }
+            });
+            fallback2.on('error', (err2) => {
                 console.warn('termux-notification not available or failed:', err2 && err2.message ? err2.message : err2);
             });
         });
